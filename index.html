@@ -2,116 +2,107 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>2026 个人动态日历</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>2026 Planner</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; }
-        h1 { text-align: center; color: #333; }
-        .calendar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
-        .month { background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 15px; }
-        .month-name { text-align: center; font-weight: bold; font-size: 1.2em; margin-bottom: 10px; color: #2c3e50; border-bottom: 2px solid #eee; pb: 5px; }
-        .days-header { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: bold; font-size: 0.8em; color: #7f8c8d; }
-        .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
-        .day { padding: 10px 0; border: 1px solid #f9f9f9; cursor: pointer; position: relative; min-height: 50px; font-size: 0.9em; }
-        .day:hover { background: #e8f4fd; }
-        .today { background: #ff7675 !important; color: white; font-weight: bold; border-radius: 4px; }
-        .event-dot { font-size: 0.7em; color: #0984e3; display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
-        .countdown { font-size: 0.7em; color: #d63031; font-style: italic; }
-        .empty { background: transparent; cursor: default; }
+        :root { 
+            --today-color: #ff7675; 
+            --event-color: #0984e3; 
+            --bg-color: #f0f2f5; 
+            --text-main: #2d3436;
+        }
+        body { font-family: -apple-system, "Helvetica Neue", sans-serif; background: var(--bg-color); margin: 0; padding: 15px; padding-bottom: env(safe-area-inset-bottom); }
+        h1 { text-align: center; font-size: 1.6rem; color: var(--text-main); margin: 10px 0 20px 0; letter-spacing: 1px; }
+        .calendar-grid { display: flex; flex-direction: column; gap: 25px; }
+        .month { background: white; border-radius: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.05); padding: 15px; }
+        
+        /* 月份标题：中文 + 英文 */
+        .month-header { text-align: center; padding-bottom: 12px; border-bottom: 1px solid #f1f2f6; margin-bottom: 12px; }
+        .month-zh { font-size: 1.4rem; font-weight: 800; color: #d63031; display: block; }
+        .month-en { font-size: 0.85rem; font-weight: 400; color: #b2bec3; text-transform: uppercase; letter-spacing: 2px; }
+
+        .days-header { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; color: #636e72; font-size: 0.7rem; margin-bottom: 8px; }
+        .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+        .day { aspect-ratio: 1 / 1.1; display: flex; flex-direction: column; align-items: center; position: relative; padding-top: 8px; font-size: 1rem; color: var(--text-main); border-radius: 12px; transition: all 0.2s; }
+        
+        /* 今日高亮 */
+        .today { background: var(--today-color) !important; color: white !important; font-weight: bold; box-shadow: 0 5px 15px rgba(255,118,117,0.4); }
+        
+        .event-text { font-size: 0.6rem; color: var(--event-color); text-align: center; width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; font-weight: 500; }
+        .today .event-text { color: white; opacity: 0.9; }
+        .countdown { font-size: 0.55rem; color: #e17055; font-weight: bold; transform: scale(0.9); }
+        .today .countdown { color: white; }
+        .empty { background: transparent; }
     </style>
 </head>
 <body>
-
-    <h1>📅 2026 年个人日程日历</h1>
+    <h1>📅 2026 PLANNER</h1>
     <div id="calendar" class="calendar-grid"></div>
 
     <script>
         const events = JSON.parse(localStorage.getItem('calendarEvents')) || {};
         const today = new Date();
-        const currentYear = 2026;
+        const curY = 2026;
+        const enMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-        function renderCalendar() {
-            const calendarEl = document.getElementById('calendar');
-            calendarEl.innerHTML = '';
-
-            for (let month = 0; month < 12; month++) {
-                const monthDiv = document.createElement('div');
-                monthDiv.className = 'month';
+        function render() {
+            const container = document.getElementById('calendar');
+            container.innerHTML = '';
+            for (let m = 0; m < 12; m++) {
+                const mDiv = document.createElement('div');
+                mDiv.className = 'month';
                 
-                const date = new Date(currentYear, month, 1);
-                const monthName = date.toLocaleString('zh-CN', { month: 'long' });
-                
-                monthDiv.innerHTML = `<div class="month-name">${monthName}</div>`;
-                
-                const daysHeader = ['日', '一', '二', '三', '四', '五', '六'];
-                const headerRow = document.createElement('div');
-                headerRow.className = 'days-header';
-                daysHeader.forEach(d => headerRow.innerHTML += `<div>${d}</div>`);
-                monthDiv.appendChild(headerRow);
+                // 拼接中英文月份
+                mDiv.innerHTML = `
+                    <div class="month-header">
+                        <span class="month-zh">${m + 1}月</span>
+                        <span class="month-en">${enMonths[m]}</span>
+                    </div>`;
 
-                const daysGrid = document.createElement('div');
-                daysGrid.className = 'days-grid';
+                const header = document.createElement('div');
+                header.className = 'days-header';
+                ['SUN','MON','TUE','WED','THU','FRI','SAT'].forEach(d => header.innerHTML += `<div>${d}</div>`);
+                mDiv.appendChild(header);
 
-                const firstDay = new Date(currentYear, month, 1).getDay();
-                const daysInMonth = new Date(currentYear, month + 1, 0).getDate();
+                const grid = document.createElement('div');
+                grid.className = 'days-grid';
+                const firstDay = new Date(curY, m, 1).getDay();
+                const daysInM = new Date(curY, m + 1, 0).getDate();
 
-                // 填充空白
-                for (let i = 0; i < firstDay; i++) {
-                    const emptyDiv = document.createElement('div');
-                    emptyDiv.className = 'day empty';
-                    daysGrid.appendChild(emptyDiv);
-                }
+                for (let i = 0; i < firstDay; i++) grid.innerHTML += `<div class="day empty"></div>`;
 
-                // 填充日期
-                for (let d = 1; d <= daysInMonth; d++) {
-                    const dayEl = document.createElement('div');
-                    dayEl.className = 'day';
-                    const dateStr = `${currentYear}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                for (let d = 1; d <= daysInM; d++) {
+                    const dEl = document.createElement('div');
+                    dEl.className = 'day';
+                    const dStr = `${curY}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
                     
-                    // 检查是否是今天
-                    if (today.getFullYear() === currentYear && today.getMonth() === month && today.getDate() === d) {
-                        dayEl.classList.add('today');
+                    if (today.getFullYear()===curY && today.getMonth()===m && today.getDate()===d) dEl.classList.add('today');
+
+                    dEl.innerHTML = `<span>${d}</span>`;
+
+                    if (events[dStr]) {
+                        dEl.innerHTML += `<span class="event-text">${events[dStr]}</span>`;
+                        const diff = Math.ceil((new Date(curY, m, d) - today) / 86400000);
+                        if (diff > 0) dEl.innerHTML += `<span class="countdown">D-${diff}</span>`;
                     }
 
-                    dayEl.innerHTML = `<span>${d}</span>`;
-
-                    // 显示活动和倒计时
-                    if (events[dateStr]) {
-                        const eventText = document.createElement('span');
-                        eventText.className = 'event-dot';
-                        eventText.innerText = events[dateStr];
-                        dayEl.appendChild(eventText);
-
-                        // 倒计时逻辑
-                        const targetDate = new Date(currentYear, month, d);
-                        const timeDiff = targetDate - today;
-                        const daysLeft = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
-                        
-                        if (daysLeft > 0) {
-                            const countdownEl = document.createElement('div');
-                            countdownEl.className = 'countdown';
-                            countdownEl.innerText = `倒计 ${daysLeft}天`;
-                            dayEl.appendChild(countdownEl);
-                        }
-                    }
-
-                    dayEl.onclick = () => {
-                        const note = prompt(`在 ${dateStr} 添加活动:`, events[dateStr] || '');
-                        if (note !== null) {
-                            if (note === '') delete events[dateStr];
-                            else events[dateStr] = note;
+                    dEl.onclick = () => {
+                        const n = prompt(`${enMonths[m]} ${d}:`, events[dStr] || '');
+                        if (n !== null) {
+                            n ? events[dStr] = n : delete events[dStr];
                             localStorage.setItem('calendarEvents', JSON.stringify(events));
-                            renderCalendar();
+                            render();
                         }
                     };
-                    
-                    daysGrid.appendChild(dayEl);
+                    grid.appendChild(dEl);
                 }
-                monthDiv.appendChild(daysGrid);
-                calendarEl.appendChild(monthDiv);
+                mDiv.appendChild(grid);
+                container.appendChild(mDiv);
             }
         }
-
-        renderCalendar();
+        render();
     </script>
 </body>
 </html>
